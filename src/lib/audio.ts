@@ -1,0 +1,168 @@
+// Web Audio engine: 5 synthesized alarm sounds + optional Web Speech TTS.
+// Koi audio file nahi: sab kuch oscillators se generate hota hai.
+
+export type SoundId = "bell" | "beep" | "chime" | "soft" | "radar";
+
+export const SOUNDS = [
+  { id: "bell", key: "snd.bell" },
+  { id: "beep", key: "snd.beep" },
+  { id: "chime", key: "snd.chime" },
+  { id: "soft", key: "snd.soft" },
+  { id: "radar", key: "snd.radar" },
+] as const;
+
+export function isSoundId(v: unknown): v is SoundId {
+  return SOUNDS.some((s) => s.id === v);
+}
+
+let ctx: AudioContext | null = null;
+
+export function getCtx(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  if (!ctx) {
+    const AC =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return null;
+    ctx = new AC();
+  }
+  return ctx;
+}
+
+/** Browser autoplay policy: user gesture ke baad hi audio chalta hai. */
+export async function unlockAudio(): Promise<boolean> {
+  const c = getCtx();
+  if (!c) return false;
+  if (c.state === "suspended") {
+    try {
+      await c.resume();
+    } catch {
+      /* ignore */
+    }
+  }
+  return c.state === "running";
+}
+
+function tone(
+  c: AudioContext,
+  out: AudioNode,
+  t: number,
+  freq: number,
+  dur: number,
+  type: OscillatorType,
+  peak: number,
+  attack = 0.01
+) {
+  const o = c.createOscillator();
+  const g = c.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g);
+  g.connect(out);
+  o.start(t);
+  o.stop(t + dur + 0.05);
+}
+
+type Cycle = (c: AudioContext, out: AudioNode, t: number) => number;
+
+const CYCLES: Record<SoundId, Cycle> = {
+  bell: (c, out, t) => {
+    const partials: [number, number, number][] = [
+      [1, 0.5, 2.4],
+      [2.76, 0.28, 1.6],
+      [5.4, 0.14, 0.9],
+      [8.93, 0.07, 0.5],
+    ];
+    [0, 1.1].forEach((off) =>
+      partials.forEach(([r, g, d]) => tone(c, out, t + off, 660 * r, d, "sine", g, 0.004))
+    );
+    return 2.6;
+  },
+  beep: (c, out, t) => {
+    for (let i = 0; i < 4; i++) tone(c, out, t + i * 0.28, 1046.5, 0.14, "square", 0.16, 0.005);
+    return 1.6;
+  },
+  chime: (c, out, t) => {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      tone(c, out, t + i * 0.22, f, 1.6, "sine", 0.4, 0.01);
+      tone(c, out, t + i * 0.22, f * 2, 1.0, "triangle", 0.08, 0.01);
+    });
+    return 3.0;
+  },
+  soft: (c, out, t) => {
+    [440, 554.37, 659.25].forEach((f, i) => tone(c, out, t + i * 0.7, f, 2.6, "sine", 0.3, 0.5));
+    return 5;
+  },
+  radar: (c, out, t) => {
+    for (let i = 0; i < 3; i++) {
+      const s = t + i * 0.7;
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(500, s);
+      o.frequency.exponentialRampToValueAtTime(1500, s + 0.5);
+      g.gain.setValueAtTime(0.0001, s);
+      g.gain.exponentialRampToValueAtTime(0.22, s + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.0001, s + 0.55);
+      o.connect(g);
+      g.connect(out);
+      o.start(s);
+      o.stop(s + 0.6);
+    }
+    return 2.4;
+  },
+};
+
+/**
+ * Sound start karta hai. loop=true => stop() call hone tak repeat.
+ * Future cycles audio-clock par 3 sec aage schedule hote hain, taaki
+ * background tab ki timer throttling se gap na aaye.
+ */
+export function startSound(id: SoundId, volume: number, loop: boolean): () => void {
+  const c = getCtx();
+  if (!c) return () => {};
+  if (c.state === "suspended") void c.resume();
+
+  const master = c.createGain();
+  master.gain.value = Math.min(1, Math.max(0, volume));
+  master.connect(c.destination);
+
+  let stopped = false;
+  let timer: number | undefined;
+  let next = c.currentTime + 0.03;
+
+  const pump = () => {
+    if (stopped) return;
+    if (!loop) {
+      CYCLES[id](c, master, next);
+      return;
+    }
+    while (next < c.currentTime + 3) next += CYCLES[id](c, master, next);
+    timer = window.setTimeout(pump, 1000);
+  };
+  pump();
+
+  return () => {
+    stopped = true;
+    if (timer) window.clearTimeout(timer);
+    master.gain.cancelScheduledValues(c.currentTime);
+    master.gain.setTargetAtTime(0, c.currentTime, 0.03);
+    window.setTimeout(() => master.disconnect(), 300);
+  };
+}
+
+export function speak(text: string, lang: string) {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang;
+    u.rate = 0.95;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(u);
+  } catch {
+    /* ignore */
+  }
+}
