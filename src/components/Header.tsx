@@ -15,8 +15,9 @@ export default function Header() {
   const { openDrawer } = useSettings();
 
   const isActive = (href: string, match: readonly string[]) => {
-    if (href === "/") return pathname === "/" || match.some((m) => pathname === m || pathname.startsWith(m + "/"));
-    return pathname === href || pathname.startsWith(href + "/") || match.some((m) => pathname.startsWith(m));
+    const hit = (p: string) => pathname === p || pathname.startsWith(p + "/");
+    if (href === "/") return pathname === "/" || match.some(hit);
+    return hit(href) || match.some(hit);
   };
 
   return (
