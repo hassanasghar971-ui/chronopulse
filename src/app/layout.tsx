@@ -6,6 +6,7 @@ import JsonLd from "@/components/JsonLd";
 import SettingsDrawer from "@/components/SettingsDrawer";
 import { siteConfig } from "@/config/siteConfig";
 import { LanguageProvider } from "@/context/LanguageContext";
+import { LocationProvider } from "@/context/LocationContext";
 import { SettingsProvider } from "@/context/SettingsContext";
 import { organizationSchema, websiteSchema } from "@/lib/schema";
 import "./globals.css";
@@ -26,8 +27,6 @@ export const metadata: Metadata = {
   creator: siteConfig.founder,
   publisher: siteConfig.name,
   manifest: "/site.webmanifest",
-  // "./" resolves to each page's own URL; alias pages override this with their canonical.
-  alternates: { canonical: "./", languages: { "x-default": "/", en: "/" } },
   openGraph: {
     type: "website",
     siteName: siteConfig.name,
@@ -86,10 +85,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <SettingsProvider>
           <LanguageProvider>
-            <Header />
-            <main id="main">{children}</main>
-            <Footer />
-            <SettingsDrawer />
+            <LocationProvider>
+              <Header />
+              <main id="main">{children}</main>
+              <Footer />
+              <SettingsDrawer />
+            </LocationProvider>
           </LanguageProvider>
         </SettingsProvider>
         <JsonLd data={[organizationSchema(), websiteSchema()]} />
