@@ -2,324 +2,363 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/context/LanguageContext";
+import { useTr } from "@/hooks/useTr";
+import { useNow } from "@/hooks/useNow";
+import { usePersistentState } from "@/hooks/usePersistentState";
+import { useHotkeys } from "@/hooks/useHotkeys";
+import { useWakeLock } from "@/hooks/useWakeLock";
 import { useFullscreen } from "@/hooks/useFullscreen";
 import { useLiveTitle } from "@/hooks/useLiveTitle";
-import { useHotkeys } from "@/hooks/useHotkeys";
-import { usePersistentState } from "@/hooks/usePersistentState";
-import { useWakeLock } from "@/hooks/useWakeLock";
-import { isSoundId, speak, startSound, unlockAudio, type SoundId } from "@/lib/audio";
-import { showNotification } from "@/lib/notify";
-import { FIELD, TIMER_PRESETS, clampInt, formatCountdown, toHms } from "@/lib/toolUtils";
-import { ProgressRing } from "./ProgressRing";
-import { SoundControls } from "./SoundControls";
-import { StageBar } from "./StageBar";
+import { isSoundId, unlockAudio, type SoundId } from "@/lib/audio";
+import { clearNotifications, requestNotify, showNotification } from "@/lib/notify";
+import { DEFAULT_SOUND, startAlert } from "@/lib/alertKit";
+import { SoundControls } from "@/components/tools/SoundControls";
+import { StageControls } from "@/components/tools/StageControls";
+import { ShareButton } from "@/components/tools/ShareButton";
+import { AudioGuide } from "@/components/tools/AudioGuide";
+import { BackgroundTip } from "@/components/tools/BackgroundTip";
 
 type Status = "idle" | "running" | "paused" | "done";
-type Store = {
-  total: number; // seconds
-  status: Status;
-  endAt: number | null;
-  remainingMs: number;
+
+interface TimerState {
+  h: number;
+  m: number;
+  s: number;
   sound: SoundId;
   volume: number;
+  fade: boolean;
   speak: boolean;
-};
+  status: Status;
+  endsAt: number | null;
+  remainingMs: number;
+  totalMs: number;
+}
 
-const DEFAULT: Store = {
-  total: 300,
-  status: "idle",
-  endAt: null,
-  remainingMs: 300_000,
-  sound: "chime",
-  volume: 0.7,
+const DEFAULT_STATE: TimerState = {
+  h: 0,
+  m: 5,
+  s: 0,
+  sound: DEFAULT_SOUND,
+  volume: 0.8,
+  fade: false,
   speak: false,
+  status: "idle",
+  endsAt: null,
+  remainingMs: 0,
+  totalMs: 0,
 };
-const MAX_SEC = 99 * 3600 + 59 * 60 + 59;
 
-function sanitize(raw: unknown): Store | null {
-  if (!raw || typeof raw !== "object") return null;
+const PRESETS = [60, 180, 300, 600, 900, 1200, 1800, 2700, 3600];
+const MAX_SECONDS = 99 * 3600 + 59 * 60 + 59;
+
+const int = (v: unknown, min: number, max: number, d: number) =>
+  typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : d;
+const p2 = (n: number) => String(n).padStart(2, "0");
+
+function sanitize(raw: unknown): TimerState {
+  if (!raw || typeof raw !== "object") return DEFAULT_STATE;
   const r = raw as Record<string, unknown>;
-  const total = clampInt(r.total, 1, MAX_SEC);
   const status: Status =
     r.status === "running" || r.status === "paused" || r.status === "done" ? r.status : "idle";
+  const endsAt = typeof r.endsAt === "number" && r.endsAt > 0 ? r.endsAt : null;
   return {
-    total,
-    status,
-    endAt: typeof r.endAt === "number" ? r.endAt : null,
-    remainingMs: typeof r.remainingMs === "number" ? Math.min(total * 1000, Math.max(0, r.remainingMs)) : total * 1000,
-    sound: isSoundId(r.sound) ? r.sound : "chime",
-    volume: typeof r.volume === "number" ? Math.min(1, Math.max(0, r.volume)) : 0.7,
+    h: int(r.h, 0, 99, 0),
+    m: int(r.m, 0, 59, 5),
+    s: int(r.s, 0, 59, 0),
+    sound: typeof r.sound === "string" && isSoundId(r.sound) ? (r.sound as SoundId) : DEFAULT_SOUND,
+    volume: typeof r.volume === "number" ? Math.min(1, Math.max(0, r.volume)) : 0.8,
+    fade: r.fade === true,
     speak: r.speak === true,
+    status: status === "running" && endsAt === null ? "idle" : status === "done" ? "idle" : status,
+    endsAt,
+    remainingMs: int(r.remainingMs, 0, MAX_SECONDS * 1000, 0),
+    totalMs: int(r.totalMs, 0, MAX_SECONDS * 1000, 0),
   };
 }
 
-const HMS_KEYS = [
-  { k: "h", key: "timer.hours", max: 99 },
-  { k: "m", key: "timer.minutes", max: 59 },
-  { k: "s", key: "timer.seconds", max: 59 },
-] as const;
+function formatHms(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  return `${p2(Math.floor(total / 3600))}:${p2(Math.floor((total % 3600) / 60))}:${p2(total % 60)}`;
+}
 
-export function TimerTool({ initialSeconds }: { initialSeconds?: number }) {
-  const { t, lang } = useLanguage();
+function presetLabel(sec: number): string {
+  return sec >= 3600 ? `${sec / 3600} hr` : `${sec / 60} min`;
+}
+
+const FIELD_CLS =
+  "digits w-20 rounded-xl border border-line bg-elevated px-3 py-2 text-center text-xl text-ink focus:border-accent focus:outline-none disabled:opacity-50";
+
+const RADIUS = 90;
+const CIRC = 2 * Math.PI * RADIUS;
+
+export interface TimerToolProps {
+  initialSeconds?: number;
+}
+
+export function TimerTool({ initialSeconds }: TimerToolProps) {
+  const tr = useTr();
+  const { lang } = useLanguage();
+  const now = useNow();
+  const [st, setSt, ready] = usePersistentState<TimerState>("cp:timer:v2", DEFAULT_STATE, sanitize);
   const { isFs, toggle: toggleFs } = useFullscreen();
-  const wake = useWakeLock();
+  const [ringing, setRinging] = useState(false);
+  const stopRef = useRef<null | (() => void)>(null);
+  const stRef = useRef(st);
 
-  const [s, setS, ready] = usePersistentState<Store>("cp:timer:v1", DEFAULT, sanitize);
-  const [hms, setHms] = useState(toHms(initialSeconds ?? DEFAULT.total));
-  const [nowMs, setNowMs] = useState(0);
-  const [alerting, setAlerting] = useState(false);
-
-  const sRef = useRef(s);
   useEffect(() => {
-    sRef.current = s;
-  });
-  const stopRef = useRef<(() => void) | null>(null);
-  const autoRef = useRef<number | undefined>(undefined);
-  const alertedFor = useRef<number | null>(null);
-  const inited = useRef(false);
+    stRef.current = st;
+  }, [st]);
 
-  const silence = useCallback(() => {
+  const patch = useCallback(
+    (p: Partial<TimerState>) => {
+      const next = { ...stRef.current, ...p };
+      stRef.current = next;
+      setSt(next);
+    },
+    [setSt],
+  );
+
+  const wake = useWakeLock({ when: st.status === "running" });
+
+  const stopRing = useCallback(() => {
     stopRef.current?.();
     stopRef.current = null;
-    if (autoRef.current) window.clearTimeout(autoRef.current);
+    setRinging(false);
+    void clearNotifications("cp-timer");
   }, []);
-  useEffect(() => silence, [silence]);
 
-  /* ---- first load: restore + route duration ---- */
-  useEffect(() => {
-    if (!ready || inited.current) return;
-    inited.current = true;
-    let n = s;
-    if (n.status === "running" && n.endAt !== null && n.endAt <= Date.now()) {
-      n = { ...n, status: "done", endAt: null, remainingMs: 0 };
-    }
-    if (initialSeconds && n.status !== "running" && n.status !== "paused") {
-      n = { ...n, total: initialSeconds, status: "idle", endAt: null, remainingMs: initialSeconds * 1000 };
-    }
-    if (n !== s) setS(n);
-    setHms(toHms(n.total));
-  }, [ready, s, initialSeconds, setS]);
-
-  /* ---- alert ---- */
-  const triggerAlert = useCallback(() => {
-    const cur = sRef.current;
-    silence();
-    setAlerting(true);
-    stopRef.current = startSound(cur.sound, cur.volume, true);
-    autoRef.current = window.setTimeout(() => {
-      silence();
-      setAlerting(false);
-    }, 60_000);
-    showNotification(t("timer.timesUp"), formatCountdown(cur.total), "cp-timer");
-    if (cur.speak) speak(t("timer.timesUp"), lang);
-  }, [silence, t, lang]);
-
-  const finish = useCallback(
-    (endAt: number) => {
-      if (alertedFor.current === endAt) return; // double-fire guard (timeout + interval)
-      alertedFor.current = endAt;
-      setS((p) => (p.status === "running" ? { ...p, status: "done", endAt: null, remainingMs: 0 } : p));
-      triggerAlert();
+  useEffect(
+    () => () => {
+      stopRef.current?.();
     },
-    [setS, triggerAlert]
+    [],
   );
 
-  /* ---- ticker + exact timeout ---- */
+  const setSeconds = useCallback(
+    (sec: number) => {
+      const c = Math.min(MAX_SECONDS, Math.max(0, Math.round(sec)));
+      patch({ h: Math.floor(c / 3600), m: Math.floor((c % 3600) / 60), s: c % 60 });
+    },
+    [patch],
+  );
+
+  // Apply /timer/[duration] prop or ?s= share param once.
+  const applied = useRef(false);
   useEffect(() => {
-    if (s.status !== "running" || s.endAt === null) return;
-    const endAt = s.endAt;
-    setNowMs(Date.now());
-    const iv = window.setInterval(() => {
-      const n = Date.now();
-      setNowMs(n);
-      if (n >= endAt) finish(endAt);
-    }, 200);
-    const to = window.setTimeout(() => finish(endAt), Math.max(0, endAt - Date.now()));
-    const vis = () => {
-      if (document.visibilityState === "visible" && Date.now() >= endAt) finish(endAt);
-    };
-    document.addEventListener("visibilitychange", vis);
-    return () => {
-      window.clearInterval(iv);
-      window.clearTimeout(to);
-      document.removeEventListener("visibilitychange", vis);
-    };
-  }, [s.status, s.endAt, finish]);
+    if (!ready || applied.current) return;
+    applied.current = true;
+    if (stRef.current.status !== "idle") return;
+    let sec: number | null = typeof initialSeconds === "number" ? initialSeconds : null;
+    if (sec === null) {
+      const q = Number(new URLSearchParams(window.location.search).get("s"));
+      if (Number.isFinite(q) && q > 0) sec = q;
+    }
+    if (sec !== null && sec > 0) setSeconds(sec);
+  }, [ready, initialSeconds, setSeconds]);
 
-  const clock = nowMs || (ready ? Date.now() : 0);
-  const remaining =
-    s.status === "running" && s.endAt !== null
-      ? Math.max(0, Math.min(s.total * 1000, s.endAt - clock))
-      : s.remainingMs;
-  const remSec = Math.ceil(remaining / 1000);
-  const progress = s.status === "idle" ? 1 : s.total ? remaining / (s.total * 1000) : 0;
+  // Finish.
+  useEffect(() => {
+    if (!ready || now === null || ringing) return;
+    const s = stRef.current;
+    if (s.status !== "running" || s.endsAt === null || now < s.endsAt) return;
+    const late = Date.now() - s.endsAt;
+    if (late > 5000) {
+      patch({ status: "idle", endsAt: null, remainingMs: 0 }); // ended while away
+      return;
+    }
+    patch({ status: "done", endsAt: null, remainingMs: 0 });
+    stopRef.current = startAlert({
+      sound: s.sound,
+      volume: s.volume,
+      fade: s.fade,
+      speakText: s.speak ? tr("timerx.endSpeech", "Time is up") : undefined,
+      lang,
+    });
+    setRinging(true);
+    if (document.visibilityState !== "visible") {
+      void showNotification(tr("timerx.doneTitle", "Timer finished"), formatHms(s.totalMs), "cp-timer");
+    }
+  }, [now, ready, ringing, patch, tr, lang]);
 
-  useLiveTitle(
-    s.status === "running"
-      ? `⏳ ${formatCountdown(remSec)}`
-      : s.status === "paused"
-      ? `⏸ ${formatCountdown(remSec)}`
-      : s.status === "done"
-      ? `⏰ ${t("timer.timesUp")}`
-      : null
-  );
+  const inputMs = (st.h * 3600 + st.m * 60 + st.s) * 1000;
+  const remMs =
+    st.status === "running" && st.endsAt !== null && now !== null
+      ? Math.max(0, st.endsAt - now)
+      : st.status === "paused" || st.status === "done"
+        ? st.remainingMs
+        : inputMs;
+  const total = st.status === "idle" ? inputMs : st.totalMs;
+  const progress = total > 0 ? Math.min(1, remMs / total) : 0;
 
-  /* ---- actions ---- */
-  const start = () => {
+  const start = useCallback(() => {
+    const s = stRef.current;
+    const t = Date.now();
+    if (s.status === "paused") {
+      patch({ status: "running", endsAt: t + s.remainingMs });
+      return;
+    }
+    const ms = (s.h * 3600 + s.m * 60 + s.s) * 1000;
+    if (ms <= 0) return;
     void unlockAudio();
-    silence();
-    setAlerting(false);
-    const rem = s.status === "paused" ? s.remainingMs : s.total * 1000;
-    if (rem <= 0) return;
-    alertedFor.current = null;
-    const n = Date.now();
-    setNowMs(n);
-    setS((p) => ({ ...p, status: "running", endAt: n + rem, remainingMs: rem }));
-  };
-  const pause = () =>
-    setS((p) => ({
-      ...p,
-      status: "paused",
-      remainingMs: Math.max(0, (p.endAt ?? Date.now()) - Date.now()),
-      endAt: null,
-    }));
-  const reset = () => {
-    silence();
-    setAlerting(false);
-    setS((p) => ({ ...p, status: "idle", endAt: null, remainingMs: p.total * 1000 }));
-  };
-  const stopAlert = () => {
-    silence();
-    setAlerting(false);
-  };
-  const applyDuration = (sec: number) => {
-    const v = Math.min(MAX_SEC, Math.max(1, sec));
-    silence();
-    setAlerting(false);
-    setHms(toHms(v));
-    setS((p) => ({ ...p, total: v, status: "idle", endAt: null, remainingMs: v * 1000 }));
-  };
-  const setFromInputs = () => applyDuration(hms.h * 3600 + hms.m * 60 + hms.s);
+    void requestNotify();
+    patch({ status: "running", endsAt: t + ms, remainingMs: ms, totalMs: ms });
+  }, [patch]);
 
-  useHotkeys({
-    " ": () => {
-      if (alerting) stopAlert();
-      else if (s.status === "running") pause();
-      else start();
-    },
-    r: () => reset(),
-  });
+  const pause = useCallback(() => {
+    const s = stRef.current;
+    if (s.status !== "running" || s.endsAt === null) return;
+    patch({ status: "paused", remainingMs: Math.max(0, s.endsAt - Date.now()), endsAt: null });
+  }, [patch]);
 
-  const presetLabel = (sec: number) =>
-    sec === 3600
-      ? `1 ${t("timer.hour")}`
-      : `${sec / 60} ${t("timer.min")}${sec === 1500 ? ` · ${t("timer.pomodoro")}` : ""}`;
+  const reset = useCallback(() => {
+    stopRing();
+    patch({ status: "idle", endsAt: null, remainingMs: 0 });
+  }, [patch, stopRing]);
+
+  const primary = useCallback(() => {
+    const s = stRef.current;
+    if (s.status === "done") return reset();
+    if (s.status === "running") return pause();
+    start();
+  }, [pause, reset, start]);
+
+  useHotkeys({ " ": primary, r: reset, f: toggleFs }, true);
+
+  const display = formatHms(remMs);
+  useLiveTitle(
+    st.status === "done" || ringing
+      ? `⏰ ${tr("timerx.timesUp", "Time's up!")}`
+      : st.status === "running"
+        ? `⏳ ${display}`
+        : null,
+  );
+
+  const editable = st.status === "idle";
+  const secondsTotal = Math.round(total / 1000);
+
+  const num = (key: "h" | "m" | "s", max: number, label: string) => (
+    <label className="flex flex-col items-center gap-1 text-xs text-muted">
+      <input
+        type="number"
+        inputMode="numeric"
+        min={0}
+        max={max}
+        disabled={!editable}
+        value={st[key]}
+        onChange={(e) => {
+          const v = Number(e.target.value);
+          patch({ [key]: Number.isFinite(v) ? Math.min(max, Math.max(0, Math.floor(v))) : 0 });
+        }}
+        className={FIELD_CLS}
+        aria-label={label}
+      />
+      {label}
+    </label>
+  );
 
   return (
-    <div>
-      <div className="fs-stage card p-5 sm:p-8">
-        <StageBar isFs={isFs} onFs={toggleFs} wake={wake} />
-        <div className="mt-4">
-          <ProgressRing progress={progress} label={t("tool.start")}>
-            <div>
-              <div
-                className={`digits fs-big text-[clamp(2.2rem,11vw,4.5rem)] leading-none [html[data-fs='1']_&]:text-[clamp(3rem,16vmin,9rem)] ${
-                  s.status === "done" ? "animate-pulse text-accent" : "text-digits"
-                }`}
-                role="timer"
-              >
-                {formatCountdown(remSec)}
-              </div>
-              {s.status === "done" && <p className="mt-2 text-lg text-ink">{t("timer.timesUp")}</p>}
-            </div>
-          </ProgressRing>
+    <div className="mx-auto w-full max-w-3xl space-y-4">
+      <section className="card fs-stage p-5 text-center sm:p-8" aria-live="off">
+        <div className="relative mx-auto h-64 w-64 sm:h-80 sm:w-80">
+          <svg viewBox="0 0 220 220" className="h-full w-full -rotate-90" aria-hidden="true">
+            <circle cx="110" cy="110" r={RADIUS} fill="none" strokeWidth="8" stroke="currentColor" className="text-line" />
+            <circle
+              cx="110"
+              cy="110"
+              r={RADIUS}
+              fill="none"
+              strokeWidth="8"
+              strokeLinecap="round"
+              stroke="currentColor"
+              className="text-accent transition-[stroke-dashoffset] duration-1000 ease-linear"
+              strokeDasharray={CIRC}
+              strokeDashoffset={CIRC * (1 - progress)}
+            />
+          </svg>
+          <div className="digits fs-big absolute inset-0 grid place-items-center text-4xl font-semibold text-digits sm:text-5xl">
+            {display}
+          </div>
         </div>
 
-        <div className="mt-8 flex flex-wrap justify-center gap-3">
-          {s.status === "running" ? (
-            <button type="button" className="btn btn-primary min-w-28" onClick={pause}>
-              {t("tool.pause")}
+        {editable ? (
+          <div className="mt-4 flex items-start justify-center gap-2">
+            {num("h", 99, tr("timerx.h", "Hours"))}
+            {num("m", 59, tr("timerx.m", "Minutes"))}
+            {num("s", 59, tr("timerx.s", "Seconds"))}
+          </div>
+        ) : null}
+
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
+          {st.status === "done" ? (
+            <button className="btn btn-primary" onClick={reset}>
+              {tr("alarmx.stop", "Stop")}
             </button>
           ) : (
-            <button type="button" className="btn btn-primary min-w-28" onClick={start}>
-              {s.status === "paused" ? t("tool.resume") : s.status === "done" ? t("timer.restart") : t("tool.start")}
-            </button>
-          )}
-          {s.status !== "idle" && (
-            <button type="button" className="btn min-w-28" onClick={reset}>
-              {t("tool.reset")}
-            </button>
-          )}
-          {alerting && (
-            <button type="button" className="btn min-w-28" onClick={stopAlert}>
-              {t("timer.stopAlert")}
-            </button>
+            <>
+              <button className="btn btn-primary" onClick={primary} disabled={editable && inputMs <= 0}>
+                {st.status === "running"
+                  ? tr("timerx.pause", "Pause")
+                  : st.status === "paused"
+                    ? tr("timerx.resume", "Resume")
+                    : tr("timerx.start", "Start")}
+              </button>
+              {st.status !== "idle" ? (
+                <button className="btn btn-ghost" onClick={reset}>
+                  {tr("timerx.reset", "Reset")}
+                </button>
+              ) : null}
+            </>
           )}
         </div>
-      </div>
 
-      <div className="fs-hide mt-6 grid gap-6 lg:grid-cols-2">
-        <section className="card grid gap-5 p-5 sm:p-6" aria-labelledby="custom-timer">
-          <h2 id="custom-timer" className="text-lg font-semibold text-ink">
-            {t("timer.custom")}
-          </h2>
-          <div className="grid grid-cols-3 gap-3">
-            {HMS_KEYS.map(({ k, key, max }) => (
-              <label key={k} className="grid gap-1 text-sm text-muted">
-                {t(key)}
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  max={max}
-                  value={hms[k]}
-                  onChange={(e) => setHms((v) => ({ ...v, [k]: clampInt(e.target.value, 0, max) }))}
-                  onKeyDown={(e) => e.key === "Enter" && setFromInputs()}
-                  className={`${FIELD} digits text-center text-xl`}
-                />
-              </label>
+        <StageControls isFs={isFs} onFullscreen={toggleFs} wake={wake} />
+      </section>
+
+      <div className="fs-hide space-y-4">
+        <section className="card space-y-3 p-4 sm:p-6">
+          <div className="flex flex-wrap gap-2" aria-label={tr("timerx.presets", "Quick presets")}>
+            {PRESETS.map((sec) => (
+              <button
+                key={sec}
+                type="button"
+                className="chip"
+                disabled={!editable}
+                onClick={() => setSeconds(sec)}
+              >
+                {presetLabel(sec)}
+              </button>
             ))}
           </div>
-          <button type="button" className="btn" onClick={setFromInputs}>
-            {t("timer.setTimer")}
-          </button>
-
-          <div>
-            <p className="mb-2 text-sm text-muted">{t("timer.presets")}</p>
-            <div className="flex flex-wrap gap-2">
-              {TIMER_PRESETS.map((sec) => (
-                <button
-                  key={sec}
-                  type="button"
-                  className="chip"
-                  aria-pressed={s.total === sec}
-                  onClick={() => applyDuration(sec)}
-                >
-                  {presetLabel(sec)}
-                </button>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="card grid content-start gap-5 p-5 sm:p-6">
-          <SoundControls
-            sound={s.sound}
-            volume={s.volume}
-            onSound={(sound) => setS((p) => ({ ...p, sound }))}
-            onVolume={(volume) => setS((p) => ({ ...p, volume }))}
-          />
-          <label className="flex items-center gap-3 text-sm text-ink">
-            <input
-              type="checkbox"
-              className="h-4 w-4 accent-accent"
-              checked={s.speak}
-              onChange={(e) => setS((p) => ({ ...p, speak: e.target.checked }))}
+          {secondsTotal > 0 ? (
+            <ShareButton
+              path="/timer"
+              params={{ s: String(secondsTotal) }}
+              title={tr("timerx.shareTitle", "Timer link")}
             />
-            {t("timer.speak")}
-          </label>
+          ) : null}
         </section>
+
+        <section className="card p-4 sm:p-6">
+          <SoundControls
+            sound={st.sound}
+            onSound={(sound) => patch({ sound })}
+            volume={st.volume}
+            onVolume={(volume) => patch({ volume })}
+            fade={st.fade}
+            onFade={(fade) => patch({ fade })}
+            speakOn={st.speak}
+            onSpeakOn={(speak) => patch({ speak })}
+            speakLabel={tr("speech.announceEnd", "Announce the end by voice")}
+            speakHint={tr("speech.alarmHint", "Read aloud together with the sound.")}
+            speakSample={tr("timerx.endSpeech", "Time is up")}
+          />
+        </section>
+
+        <AudioGuide />
+        <BackgroundTip />
       </div>
     </div>
   );
 }
+
+export default TimerTool;
