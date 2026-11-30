@@ -195,9 +195,11 @@ export function WorldClockBoard({ className = "", showAdd = true }: Props) {
   const loc = useLocation();
   const [q, setQ] = useState("");
 
-  // t() missing key par key hi lauta sakta hai, to English fallback use karo.
+  // t() ka key type strict hai (en.json keys), aur board.* keys abhi en.json me nahi hain.
+  // Isliye t ko loose signature par cast karte hain. Key na mile to fallback dikhta hai.
+  const looseT = t as unknown as (key: string) => string;
   const tr = (key: string, fallback: string): string => {
-    const v = t(key);
+    const v = looseT(key);
     return v && v !== key ? v : fallback;
   };
 
