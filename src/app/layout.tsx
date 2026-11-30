@@ -3,6 +3,7 @@ import { Noto_Nastaliq_Urdu, Noto_Sans_Arabic } from "next/font/google";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 import JsonLd from "@/components/JsonLd";
+import { PwaRegister } from "@/components/PwaRegister";
 import SettingsDrawer from "@/components/SettingsDrawer";
 import { siteConfig } from "@/config/siteConfig";
 import { LanguageProvider } from "@/context/LanguageContext";
@@ -26,7 +27,6 @@ export const metadata: Metadata = {
   authors: [{ name: siteConfig.founder }],
   creator: siteConfig.founder,
   publisher: siteConfig.name,
-  manifest: "/site.webmanifest",
   openGraph: {
     type: "website",
     siteName: siteConfig.name,
@@ -86,6 +86,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SettingsProvider>
           <LanguageProvider>
             <LocationProvider>
+              <PwaRegister />
               <Header />
               <main id="main">{children}</main>
               <Footer />
