@@ -157,5 +157,51 @@
   "sw.copied": "Copied!",
   "sw.csv": "Export CSV",
   "sw.precision": "Precision",
-  "sw.noLaps": "No laps yet. Press Lap while the stopwatch is running."
+  "sw.noLaps": "No laps yet. Press Lap while the stopwatch is running.",
+
+  "tool.wakeBlocked": "Screen lock was blocked (battery saver?)",
+
+  "speech.title": "Voice announcements",
+  "speech.alarm": "Speak the alarm label when it rings",
+  "speech.alarmHint": "Spoken together with the alarm sound. If the label is empty, the default name “Alarm” is spoken.",
+  "speech.announceEnd": "Speak an announcement when time is up",
+  "speech.unsupported": "Spoken announcements are not supported in this browser.",
+  "speech.test": "Test voice",
+  "speech.unlockHint": "Browsers may need one click or tap on the page before they allow speech.",
+
+  "audio.fade": "Gradual volume fade-in",
+  "audio.fadeHint": "The alarm starts quietly and rises to your chosen volume over 20 seconds.",
+  "audio.enable": "Tap to enable sound",
+  "audio.blockedTitle": "Your browser is blocking sound",
+  "audio.why": "Why is sound blocked?",
+  "audio.blockedText": "Browsers only play audio after you interact with a page. Tap the button once, and alarms and timers on this tab can play sound. Also check the device volume, silent mode on phones and the tab mute icon.",
+  "audio.ready": "Sound is ready",
+
+  "snooze.count": "Snoozes used",
+  "snooze.active": "Snooze active",
+  "snooze.cancel": "Cancel snooze",
+
+  "bg.title": "Will this work in the background?",
+  "bg.intro": "Alarms, timers and countdowns run inside this browser tab. Browsers and operating systems save battery by slowing or freezing tabs that are hidden, muted or on a sleeping device.",
+  "bg.tip1": "Keep the tab open. Switching to another tab is fine, closing it is not.",
+  "bg.tip2": "Do not mute the tab and raise the device volume. Phones in silent mode may block web audio.",
+  "bg.tip3": "Turn on Keep screen on and plug in the charger for long waits, so the device does not go to sleep.",
+  "bg.tip4": "Allow notifications so the browser can show a reminder when the tab is in the background.",
+  "bg.pwa": "Installing this site as an app gives it its own window and faster loading, but a web app still cannot ring while it is fully closed or the device is asleep. Keep your phone's built-in alarm as a backup for anything important.",
+
+  "pwa.title": "Use it like an app",
+  "pwa.about": "Install this site for its own window, an icon on your home screen or desktop, and faster repeat loading. Pages you have already visited also open without internet.",
+  "pwa.install": "Install app",
+  "pwa.iosHint": "On iPhone or iPad: tap Share, then Add to Home Screen.",
+
+  "share.copy": "Copy link",
+  "share.copied": "Link copied!",
+  "share.share": "Share",
+  "share.shared": "Shared!",
+  "share.failed": "Could not copy. Select the address bar link and copy it manually.",
+
+  "fav.add": "Pin",
+  "fav.remove": "Unpin",
+  "fav.pinned": "Pinned",
+  "fav.empty": "Nothing pinned yet."
 }
