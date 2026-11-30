@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "seo:check": "node scripts/seo-check.mjs",
+    "seo:strict": "node scripts/seo-check.mjs --strict",
+    "verify": "next build && node scripts/seo-check.mjs"
   },
   "dependencies": {
     "next": "^15.1.0",
