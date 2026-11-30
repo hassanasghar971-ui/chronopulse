@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { siteConfig } from "@/config/siteConfig";
 import { CITIES } from "@/data/cities";
+import { extraRoutes } from "@/lib/routesExtra";
 import { ALARM_PRESETS, TIMER_DURATIONS, timerSlug } from "@/lib/toolUtils";
 
 export type Freq = "daily" | "weekly" | "monthly" | "yearly";
@@ -37,7 +38,13 @@ const SOURCES: Array<() => RouteEntry[]> = [
   () => CITIES.map((c) => ({ path: `/time/${c.slug}`, priority: 0.6, changeFrequency: "monthly" as Freq })),
   () => ALARM_PRESETS.map((p) => ({ path: `/alarm/${p.slug}`, priority: 0.6, changeFrequency: "monthly" as Freq })),
   () => TIMER_DURATIONS.map((s) => ({ path: `/timer/${timerSlug(s)}`, priority: 0.6, changeFrequency: "monthly" as Freq })),
-  // Part 2/3: countdown presets, zone/converter pages yahan add honge.
+  // Dynamic countdown-preset and converter-pair pages: see routesExtra.ts (only listed if built).
+  () =>
+    extraRoutes().map((path) => ({
+      path,
+      priority: 0.6,
+      changeFrequency: "monthly" as Freq,
+    })),
 ];
 
 const APP_DIR = join(process.cwd(), "src", "app");
@@ -48,21 +55,4 @@ function pageExists(path: string): boolean {
 }
 
 export function absoluteUrl(path: string): string {
-  const base = siteConfig.url.replace(/\/$/, "");
-  return path === "/" ? `${base}/` : `${base}${path}`;
-}
-
-export function getSitemapRoutes(): RouteEntry[] {
-  const canVerify = existsSync(APP_DIR);
-  const seen = new Set<string>();
-  const out: RouteEntry[] = [];
-  for (const source of SOURCES) {
-    for (const r of source()) {
-      if (seen.has(r.path)) continue;
-      if (r.verify && canVerify && !pageExists(r.path)) continue; // abhi bana nahi => sitemap mein nahi
-      seen.add(r.path);
-      out.push(r);
-    }
-  }
-  return out;
-}
+  const base = siteConfig
