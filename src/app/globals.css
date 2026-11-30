@@ -114,3 +114,64 @@ html[data-fs="1"] .fs-stage {
   justify-content: center; border: 0; border-radius: 0; background: rgb(var(--bg));
 }
 html[data-fs="1"] .fs-big { font-size: min(20vw, 28vh); line-height: 1.05; }
+/* ===== ChronoPulse: clock sizes + flip clock ===== */
+.clock-digital { font-size: clamp(2.75rem, 14vw, 8.5rem); }
+html[data-fs="1"] .clock-digital { font-size: min(16vw, 30vh); }
+
+.flip-wrap { font-size: clamp(2.4rem, 12.5vw, 8rem); }
+html[data-fs="1"] .flip-wrap { font-size: min(13vw, 24vh); }
+
+.flip-card {
+  position: relative;
+  display: inline-block;
+  width: 0.82em;
+  height: 1.2em;
+  perspective: 12em;
+  border-radius: 0.12em;
+}
+.flip-card::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% - 1px);
+  height: 2px;
+  background: rgb(0 0 0 / 0.6);
+  z-index: 3;
+  pointer-events: none;
+}
+.flip-half {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+.flip-top { top: 0; border-radius: 0.12em 0.12em 0 0; }
+.flip-bottom { bottom: 0; border-radius: 0 0 0.12em 0.12em; }
+.flip-glyph {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 200%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.flip-glyph-top { top: 0; }
+.flip-glyph-bottom { bottom: 0; }
+
+.flip-flap-top { z-index: 2; transform-origin: bottom; animation: cp-flip-top 0.28s ease-in both; }
+.flip-flap-bottom { z-index: 2; transform-origin: top; animation: cp-flip-bottom 0.28s ease-out 0.28s both; }
+
+@keyframes cp-flip-top { from { transform: rotateX(0deg); } to { transform: rotateX(-90deg); } }
+@keyframes cp-flip-bottom { from { transform: rotateX(90deg); } to { transform: rotateX(0deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .flip-flap-top { display: none; }
+  .flip-flap-bottom { animation: none; }
+}
