@@ -2,6 +2,8 @@ import { autoMetadata } from "@/lib/seoAuto";
 import { ToolHead } from "@/components/tools/ToolHead";
 import { ToolDocs } from "@/components/tools/ToolDocs";
 import { CountdownTool } from "@/components/tools/CountdownTool";
+import { AudioGuide } from "@/components/tools/AudioGuide";
+import { BackgroundTip } from "@/components/tools/BackgroundTip";
 import {
   COUNTDOWN_FAQS,
   COUNTDOWN_HOWTO,
@@ -43,6 +45,10 @@ export default function CountdownPage() {
         </p>
       </header>
       <CountdownTool />
+      <div className="fs-hide mx-auto mt-4 w-full max-w-3xl space-y-4">
+        <AudioGuide />
+        <BackgroundTip />
+      </div>
       <ToolDocs
         howTo={COUNTDOWN_HOWTO}
         uses={COUNTDOWN_USES}
