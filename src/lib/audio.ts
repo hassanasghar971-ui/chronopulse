@@ -1,4 +1,4 @@
-// Web Audio engine: 5 synthesized alarm sounds + optional Web Speech TTS.
+// Web Audio engine: 5 synthesized alarm sounds, fade-in, unlock helper + Web Speech helpers.
 // Koi audio file nahi: sab kuch oscillators se generate hota hai.
 
 export type SoundId = "bell" | "beep" | "chime" | "soft" | "radar";
@@ -15,6 +15,9 @@ export function isSoundId(v: unknown): v is SoundId {
   return SOUNDS.some((s) => s.id === v);
 }
 
+/** Gradual fade-in ka default time. */
+export const FADE_IN_MS = 20_000;
+
 let ctx: AudioContext | null = null;
 
 export function getCtx(): AudioContext | null {
@@ -29,19 +32,131 @@ export function getCtx(): AudioContext | null {
   return ctx;
 }
 
-/** Browser autoplay policy: user gesture ke baad hi audio chalta hai. */
+export type AudioStatus = "unsupported" | "running" | "blocked";
+
+/** "blocked" = suspended/interrupted: user ko ek tap chahiye. */
+export function audioStatus(): AudioStatus {
+  const c = getCtx();
+  if (!c) return "unsupported";
+  return c.state === "running" ? "running" : "blocked";
+}
+
+/* ------------------------------------------------------------------ */
+/* Speech                                                              */
+/* ------------------------------------------------------------------ */
+
+export function speechSupported(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    "speechSynthesis" in window &&
+    typeof SpeechSynthesisUtterance !== "undefined"
+  );
+}
+
+/** App language -> BCP-47 voice language. */
+export const SPEECH_LANG: Record<string, string> = {
+  en: "en-US",
+  ur: "ur-PK",
+  ar: "ar-SA",
+  es: "es-ES",
+  hi: "hi-IN",
+  fr: "fr-FR",
+  pt: "pt-BR",
+  bn: "bn-BD",
+  zh: "zh-CN",
+  ru: "ru-RU",
+  ko: "ko-KR",
+  id: "id-ID",
+};
+
+export type SpeakOpts = { volume?: number; rate?: number; pitch?: number };
+
+const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+
+let speechPrimed = false;
+/** Chrome/Safari speech ko bhi user gesture chahiye; gesture ke andar silent utterance se unlock. */
+function primeSpeech() {
+  if (speechPrimed || !speechSupported()) return;
+  speechPrimed = true;
+  try {
+    const u = new SpeechSynthesisUtterance(" ");
+    u.volume = 0;
+    window.speechSynthesis.speak(u);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function speak(text: string, lang: string, opts: SpeakOpts = {}): boolean {
+  if (!speechSupported() || !text.trim()) return false;
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = SPEECH_LANG[lang] ?? lang;
+    u.rate = opts.rate ?? 0.95;
+    u.pitch = opts.pitch ?? 1;
+    u.volume = clamp01(opts.volume ?? 1);
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(u);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function cancelSpeech() {
+  if (!speechSupported()) return;
+  try {
+    window.speechSynthesis.cancel();
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Phrase ko har `everyMs` par dohraata hai (ringing alarm ke liye). Returns stop(). */
+export function startSpeechLoop(text: string, lang: string, everyMs = 12_000, opts: SpeakOpts = {}): () => void {
+  if (!speechSupported() || !text.trim()) return () => {};
+  let stopped = false;
+  speak(text, lang, opts);
+  const iv = window.setInterval(() => {
+    if (!stopped) speak(text, lang, opts);
+  }, Math.max(4000, everyMs));
+  return () => {
+    stopped = true;
+    window.clearInterval(iv);
+    cancelSpeech();
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Unlock                                                              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Browser autoplay policy: user gesture ke andar call karo.
+ * - AudioContext resume
+ * - iOS Safari: 1-sample silent buffer
+ * - Speech priming
+ */
 export async function unlockAudio(): Promise<boolean> {
   const c = getCtx();
   if (!c) return false;
-  if (c.state === "suspended") {
-    try {
-      await c.resume();
-    } catch {
-      /* ignore */
-    }
+  const resumed = c.state !== "running" ? c.resume().catch(() => {}) : Promise.resolve();
+  try {
+    const src = c.createBufferSource();
+    src.buffer = c.createBuffer(1, 1, 22050);
+    src.connect(c.destination);
+    src.start(0);
+  } catch {
+    /* ignore */
   }
+  primeSpeech();
+  await resumed;
   return c.state === "running";
 }
+
+/* ------------------------------------------------------------------ */
+/* Sounds                                                              */
+/* ------------------------------------------------------------------ */
 
 function tone(
   c: AudioContext,
@@ -116,18 +231,30 @@ const CYCLES: Record<SoundId, Cycle> = {
   },
 };
 
+export type StartOpts = {
+  /** > 0 ho to volume 0 se target tak itne ms mein badhta hai. */
+  fadeInMs?: number;
+};
+
 /**
  * Sound start karta hai. loop=true => stop() call hone tak repeat.
  * Future cycles audio-clock par 3 sec aage schedule hote hain, taaki
  * background tab ki timer throttling se gap na aaye.
  */
-export function startSound(id: SoundId, volume: number, loop: boolean): () => void {
+export function startSound(id: SoundId, volume: number, loop: boolean, opts: StartOpts = {}): () => void {
   const c = getCtx();
   if (!c) return () => {};
-  if (c.state === "suspended") void c.resume();
+  if (c.state !== "running") void c.resume();
 
+  const target = clamp01(volume);
   const master = c.createGain();
-  master.gain.value = Math.min(1, Math.max(0, volume));
+  const fade = opts.fadeInMs ?? 0;
+  if (fade > 0 && target > 0) {
+    master.gain.setValueAtTime(0, c.currentTime);
+    master.gain.linearRampToValueAtTime(target, c.currentTime + fade / 1000);
+  } else {
+    master.gain.value = target;
+  }
   master.connect(c.destination);
 
   let stopped = false;
@@ -146,23 +273,14 @@ export function startSound(id: SoundId, volume: number, loop: boolean): () => vo
   pump();
 
   return () => {
+    if (stopped) return;
     stopped = true;
     if (timer) window.clearTimeout(timer);
-    master.gain.cancelScheduledValues(c.currentTime);
-    master.gain.setTargetAtTime(0, c.currentTime, 0.03);
-    window.setTimeout(() => master.disconnect(), 300);
+    const now = c.currentTime;
+    const cur = master.gain.value; // fade beech mein ho to wahin se smooth down
+    master.gain.cancelScheduledValues(now);
+    master.gain.setValueAtTime(cur, now);
+    master.gain.setTargetAtTime(0, now, 0.03);
+    window.setTimeout(() => master.disconnect(), 400);
   };
-}
-
-export function speak(text: string, lang: string) {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  try {
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang;
-    u.rate = 0.95;
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(u);
-  } catch {
-    /* ignore */
-  }
 }
