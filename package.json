@@ -9,7 +9,10 @@
     "lint": "next lint",
     "seo:check": "node scripts/seo-check.mjs",
     "seo:strict": "node scripts/seo-check.mjs --strict",
-    "verify": "next build && node scripts/seo-check.mjs"
+    "audit": "node scripts/audit-site.mjs",
+    "audit:fix": "node scripts/audit-site.mjs --fix",
+    "audit:strict": "node scripts/audit-site.mjs --strict --json",
+    "verify": "npm run build && npm run audit && npm run seo:check"
   },
   "dependencies": {
     "next": "^15.1.0",
