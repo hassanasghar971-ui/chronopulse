@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { RelatedTools } from "@/components/RelatedTools";
 import { useTr } from "@/hooks/useTr";
 import type { DocFaq, DocShortcut, DocUse } from "@/lib/toolContentPart2";
 
@@ -77,6 +78,8 @@ export function ToolDocs({ howTo, uses, shortcuts, faqs, related }: Props) {
           </ul>
         </nav>
       ) : null}
+
+      <RelatedTools />
     </div>
   );
 }
