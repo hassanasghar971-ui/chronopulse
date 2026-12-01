@@ -5,6 +5,7 @@ import Breadcrumbs from "@/components/Breadcrumbs";
 import FaqList from "@/components/FaqList";
 import JsonLd from "@/components/JsonLd";
 import CityClock from "@/components/clock/CityClock";
+import { RelatedTools } from "@/components/RelatedTools";
 import { CITIES, coordsLabel, getCity, relatedCities } from "@/data/cities";
 import { cityFaqs } from "@/lib/cityContent";
 import { breadcrumbSchema, faqSchema, webAppSchema } from "@/lib/schema";
@@ -124,6 +125,8 @@ export default async function CityPage({ params }: Props) {
           </section>
 
           <FaqList faqs={faqs} title={`${c.city} time: frequently asked questions`} />
+
+          <RelatedTools />
         </div>
       </div>
     </>
