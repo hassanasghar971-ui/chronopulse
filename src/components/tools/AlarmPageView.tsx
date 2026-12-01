@@ -72,7 +72,10 @@ export function AlarmPageView({ preset, schemaPath = "/" }: { preset?: AlarmPres
         )}
       </header>
 
-      <AlarmClock initial={preset ? { h24: preset.h24, minute: preset.minute } : undefined} />
+      <AlarmClock
+        initialHour24={preset ? preset.h24 : undefined}
+        initialMinute={preset ? preset.minute : undefined}
+      />
 
       <ToolArticle
         howTo={ALARM_HOWTO}
