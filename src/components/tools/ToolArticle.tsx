@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { InstallAppButton } from "@/components/InstallAppButton";
+import { RelatedTools } from "@/components/RelatedTools";
 import { useLanguage } from "@/context/LanguageContext";
 import type { Faq, Use } from "@/lib/toolContent";
 
@@ -89,6 +90,8 @@ export function ToolArticle({ howTo, uses, shortcuts, faqs, related, children }:
           </div>
         </section>
       )}
+
+      <RelatedTools />
 
       <InstallAppButton />
     </div>
