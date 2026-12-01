@@ -3,6 +3,7 @@ import Breadcrumbs from "@/components/Breadcrumbs";
 import JsonLd from "@/components/JsonLd";
 import WorldClockBoard from "@/components/clock/WorldClockBoard";
 import YourLocationBox from "@/components/clock/YourLocationBox";
+import { RelatedTools } from "@/components/RelatedTools";
 import { buildMetadata } from "@/lib/seo";
 import { breadcrumbSchema, faqSchema, webAppSchema } from "@/lib/schema";
 import Link from "next/link";
@@ -114,6 +115,8 @@ export default function WorldClockPage() {
         <div className="fs-hide max-w-4xl">
           <FaqList faqs={FAQS} />
         </div>
+
+        <RelatedTools />
       </div>
     </>
   );
