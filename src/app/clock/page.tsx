@@ -1,4 +1,5 @@
 import { autoMetadata } from "@/lib/seoAuto";
+import { PAGE_SEO } from "@/lib/keywords";
 import { ToolHead } from "@/components/tools/ToolHead";
 import { ToolDocs } from "@/components/tools/ToolDocs";
 import { ClockStage } from "@/components/tools/ClockStage";
@@ -6,15 +7,13 @@ import { CLOCK_FAQS, CLOCK_HOWTO, CLOCK_SHORTCUTS, CLOCK_USES } from "@/lib/tool
 
 export const dynamic = "force-static";
 
-const NAME = "Digital & Flip Clock";
-const DESC =
-  "A full-screen digital and flip clock for any time zone. Show seconds, 12 or 24-hour time and the date, keep the screen awake and pick a dark theme.";
+const PATH = "/clock";
+const NAME = PAGE_SEO[PATH].title;
+const DESC = PAGE_SEO[PATH].description;
 
 export const metadata = autoMetadata({
-  title: "Digital & Flip Clock Online, Full Screen",
-  description: DESC,
-  path: "/clock",
-  keywords: ["digital clock", "flip clock online", "full screen clock", "online clock", "desk clock"],
+  ...PAGE_SEO[PATH],
+  path: PATH,
 });
 
 export default function ClockPage() {
@@ -23,18 +22,18 @@ export default function ClockPage() {
       <ToolHead
         name={NAME}
         description={DESC}
-        path="/clock"
+        path={PATH}
         crumbs={[
           { name: "Home", path: "/" },
-          { name: NAME, path: "/clock" },
+          { name: "Digital & Flip Clock", path: PATH },
         ]}
         faqs={CLOCK_FAQS}
       />
       <header className="fs-hide mb-6">
-        <h1 className="text-2xl font-bold text-ink sm:text-3xl">Digital &amp; Flip Clock</h1>
+        <h1 className="text-2xl font-bold text-ink sm:text-3xl">Full Screen Digital &amp; Flip Clock</h1>
         <p className="mt-2 max-w-3xl text-muted">
-          A clean, always-on clock for your desk, classroom or studio. Switch between a digital face and a flip-card
-          face, follow any city and go full screen.
+          Switch between digital and flip styles, pick any time zone, adjust display settings and keep your screen awake
+          for desk, study or classroom use.
         </p>
       </header>
       <ClockStage />
@@ -44,10 +43,10 @@ export default function ClockPage() {
         shortcuts={CLOCK_SHORTCUTS}
         faqs={CLOCK_FAQS}
         related={[
-          { href: "/", label: "Alarm Clock" },
-          { href: "/timer", label: "Timer" },
-          { href: "/map", label: "Time Zone Map" },
           { href: "/what-time-is-it", label: "World Clock" },
+          { href: "/map", label: "Time Zone Map" },
+          { href: "/countdown", label: "Countdown" },
+          { href: "/", label: "Alarm Clock" },
         ]}
       />
     </div>
