@@ -8,7 +8,7 @@ export const siteConfig = {
   tagline: "World Clock, Alarm, Timer & Stopwatch",
   description:
     "ChronoPulse is a free, fast online world clock with alarm, timer, stopwatch, countdown, time zone map, Pomodoro and a time zone converter. Check the current time in any city, compare time zones and stay on schedule.",
-  url: (process.env.NEXT_PUBLIC_SITE_URL || "https://chronopulse.app").replace(/\/$/, ""),
+  url: (process.env.NEXT_PUBLIC_SITE_URL || "https://chronopulse-five.vercel.app").trim().replace(/\/+$/, ""),
   locale: "en_US",
   themeColor: "#090D16",
   keywords: [
