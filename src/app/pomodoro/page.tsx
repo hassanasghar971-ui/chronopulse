@@ -1,4 +1,5 @@
 import { autoMetadata } from "@/lib/seoAuto";
+import { PAGE_SEO } from "@/lib/keywords";
 import { ToolHead } from "@/components/tools/ToolHead";
 import { ToolDocs } from "@/components/tools/ToolDocs";
 import { PomodoroTimer } from "@/components/tools/PomodoroTimer";
@@ -12,42 +13,33 @@ import {
 export const dynamic = "force-static";
 
 const PATH = "/pomodoro";
-const NAME = "Pomodoro Timer";
-const DESC =
-  "Free online Pomodoro timer with focus and break sessions, presets, soft rain or white noise, spoken alerts and a keep-screen-on option. Works in your browser.";
+const NAME = PAGE_SEO[PATH].title;
+const DESC = PAGE_SEO[PATH].description;
 
 export const metadata = autoMetadata({
-  title: "Pomodoro Timer – Focus & Break Sessions",
-  description: DESC,
+  ...PAGE_SEO[PATH],
   path: PATH,
-  keywords: [
-    "pomodoro timer",
-    "online pomodoro",
-    "focus timer",
-    "study timer",
-    "work break timer",
-    "pomodoro with rain sound",
-  ],
 });
 
 export default function PomodoroPage() {
   return (
-    <>
+    <div className="mx-auto w-full max-w-6xl px-4 py-8">
       <ToolHead
         name={NAME}
         description={DESC}
         path={PATH}
         crumbs={[
           { name: "Home", path: "/" },
-          { name: NAME, path: PATH },
+          { name: "Pomodoro", path: PATH },
         ]}
         faqs={POMODORO_FAQS}
       />
 
-      <header className="fs-hide mx-auto mb-4 max-w-3xl px-4 text-center">
-        <h1 className="text-2xl font-bold sm:text-3xl">Pomodoro Timer</h1>
+      <header className="fs-hide mx-auto mb-6 max-w-3xl px-4 text-center">
+        <h1 className="text-2xl font-bold sm:text-3xl">Pomodoro Timer with Rain Sound and 25/5 Presets</h1>
         <p className="mt-2 text-sm text-muted">
-          Work in focused rounds, rest on schedule, and let a quiet ambient sound and a gentle chime keep the rhythm.
+          Alternate focused work sessions with short and long breaks, add optional rain or white noise, and keep
+          steady momentum.
         </p>
       </header>
 
@@ -59,12 +51,12 @@ export default function PomodoroPage() {
         shortcuts={POMODORO_SHORTCUTS}
         faqs={POMODORO_FAQS}
         related={[
-          { href: "/timer", label: "Countdown Timer" },
+          { href: "/timer", label: "Timer" },
           { href: "/stopwatch", label: "Stopwatch" },
-          { href: "/alarm-clock", label: "Alarm Clock" },
-          { href: "/countdown", label: "Countdown to a Date" },
+          { href: "/clock", label: "Digital & Flip Clock" },
+          { href: "/", label: "Alarm Clock" },
         ]}
       />
-    </>
+    </div>
   );
 }
