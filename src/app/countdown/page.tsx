@@ -1,27 +1,19 @@
 import { autoMetadata } from "@/lib/seoAuto";
+import { PAGE_SEO } from "@/lib/keywords";
 import { ToolHead } from "@/components/tools/ToolHead";
 import { ToolDocs } from "@/components/tools/ToolDocs";
 import { CountdownTool } from "@/components/tools/CountdownTool";
-import { AudioGuide } from "@/components/tools/AudioGuide";
-import { BackgroundTip } from "@/components/tools/BackgroundTip";
-import {
-  COUNTDOWN_FAQS,
-  COUNTDOWN_HOWTO,
-  COUNTDOWN_SHORTCUTS,
-  COUNTDOWN_USES,
-} from "@/lib/toolContentPart2";
+import { COUNTDOWN_FAQS, COUNTDOWN_HOWTO, COUNTDOWN_SHORTCUTS, COUNTDOWN_USES } from "@/lib/toolContentPart2";
 
 export const dynamic = "force-static";
 
-const NAME = "Countdown Timer";
-const DESC =
-  "Count down to any date or event in days, hours, minutes and seconds. Use quick presets, go full screen and share a link that opens the same countdown for everyone.";
+const PATH = "/countdown";
+const NAME = PAGE_SEO[PATH].title;
+const DESC = PAGE_SEO[PATH].description;
 
 export const metadata = autoMetadata({
-  title: "Countdown Timer to Any Date, Shareable Link",
-  description: DESC,
-  path: "/countdown",
-  keywords: ["countdown timer", "countdown to date", "event countdown", "new year countdown", "shareable countdown"],
+  ...PAGE_SEO[PATH],
+  path: PATH,
 });
 
 export default function CountdownPage() {
@@ -30,25 +22,21 @@ export default function CountdownPage() {
       <ToolHead
         name={NAME}
         description={DESC}
-        path="/countdown"
+        path={PATH}
         crumbs={[
           { name: "Home", path: "/" },
-          { name: NAME, path: "/countdown" },
+          { name: "Countdown", path: PATH },
         ]}
         faqs={COUNTDOWN_FAQS}
       />
       <header className="fs-hide mb-6">
-        <h1 className="text-2xl font-bold text-ink sm:text-3xl">Countdown to Any Date</h1>
+        <h1 className="text-2xl font-bold text-ink sm:text-3xl">Countdown Timer to a Date</h1>
         <p className="mt-2 max-w-3xl text-muted">
-          Name your event, pick the moment and watch the time left tick down. Share the link and everyone sees the same
-          countdown in their own time zone.
+          Set a target date and time or pick a quick preset, watch days, hours, minutes and seconds tick down, and share
+          a link to the exact countdown.
         </p>
       </header>
       <CountdownTool />
-      <div className="fs-hide mx-auto mt-4 w-full max-w-3xl space-y-4">
-        <AudioGuide />
-        <BackgroundTip />
-      </div>
       <ToolDocs
         howTo={COUNTDOWN_HOWTO}
         uses={COUNTDOWN_USES}
@@ -56,8 +44,8 @@ export default function CountdownPage() {
         faqs={COUNTDOWN_FAQS}
         related={[
           { href: "/timer", label: "Timer" },
-          { href: "/stopwatch", label: "Stopwatch" },
           { href: "/clock", label: "Digital & Flip Clock" },
+          { href: "/map", label: "Time Zone Map" },
           { href: "/", label: "Alarm Clock" },
         ]}
       />
