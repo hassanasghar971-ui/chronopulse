@@ -1,4 +1,5 @@
 import { autoMetadata } from "@/lib/seoAuto";
+import { PAGE_SEO } from "@/lib/keywords";
 import { ToolHead } from "@/components/tools/ToolHead";
 import { ToolDocs } from "@/components/tools/ToolDocs";
 import { MapStage } from "@/components/tools/MapStage";
@@ -6,15 +7,13 @@ import { MAP_FAQS, MAP_HOWTO, MAP_SHORTCUTS, MAP_USES } from "@/lib/toolContentP
 
 export const dynamic = "force-static";
 
-const NAME = "Time Zone Map";
-const DESC =
-  "An interactive world time zone map with UTC offsets from -12 to +14, a live day and night shadow, clickable cities and a side-by-side comparison with your local time.";
+const PATH = "/map";
+const NAME = PAGE_SEO[PATH].title;
+const DESC = PAGE_SEO[PATH].description;
 
 export const metadata = autoMetadata({
-  title: "World Time Zone Map, Live Day and Night",
-  description: DESC,
-  path: "/map",
-  keywords: ["time zone map", "world time zones", "UTC offset map", "day night map", "interactive time zone map"],
+  ...PAGE_SEO[PATH],
+  path: PATH,
 });
 
 export default function MapPage() {
@@ -23,15 +22,15 @@ export default function MapPage() {
       <ToolHead
         name={NAME}
         description={DESC}
-        path="/map"
+        path={PATH}
         crumbs={[
           { name: "Home", path: "/" },
-          { name: NAME, path: "/map" },
+          { name: "Time Zone Map", path: PATH },
         ]}
         faqs={MAP_FAQS}
       />
       <header className="fs-hide mb-6">
-        <h1 className="text-2xl font-bold text-ink sm:text-3xl">Interactive Time Zone Map</h1>
+        <h1 className="text-2xl font-bold text-ink sm:text-3xl">Time Zone Map: UTC Offsets with Day and Night</h1>
         <p className="mt-2 max-w-3xl text-muted">
           Tap a city or a UTC offset to see its local time, compare it with yours and watch where the sun is shining
           right now.
