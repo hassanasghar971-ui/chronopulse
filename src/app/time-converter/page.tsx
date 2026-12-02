@@ -1,4 +1,5 @@
 import { autoMetadata } from "@/lib/seoAuto";
+import { PAGE_SEO } from "@/lib/keywords";
 import { ToolHead } from "@/components/tools/ToolHead";
 import { ToolDocs } from "@/components/tools/ToolDocs";
 import { TimeConverter } from "@/components/tools/TimeConverter";
@@ -12,22 +13,12 @@ import {
 export const dynamic = "force-static";
 
 const PATH = "/time-converter";
-const NAME = "Time Zone Converter";
-const DESC =
-  "Compare the time in multiple cities side by side, see overlapping working hours, pick any date and time, and share a link to the exact comparison.";
+const NAME = PAGE_SEO[PATH].title;
+const DESC = PAGE_SEO[PATH].description;
 
 export const metadata = autoMetadata({
-  title: "Time Zone Converter – Compare Cities & Overlap",
-  description: DESC,
+  ...PAGE_SEO[PATH],
   path: PATH,
-  keywords: [
-    "time zone converter",
-    "meeting planner",
-    "compare time zones",
-    "overlapping working hours",
-    "world time converter",
-    "time difference calculator",
-  ],
 });
 
 export default function TimeConverterPage() {
@@ -39,13 +30,13 @@ export default function TimeConverterPage() {
         path={PATH}
         crumbs={[
           { name: "Home", path: "/" },
-          { name: NAME, path: PATH },
+          { name: "Time Zone Converter", path: PATH },
         ]}
         faqs={CONVERTER_FAQS}
       />
 
       <header className="fs-hide mx-auto mb-4 max-w-3xl px-4 text-center">
-        <h1 className="text-2xl font-bold sm:text-3xl">Time Zone Converter</h1>
+        <h1 className="text-2xl font-bold sm:text-3xl">Compare Time Zones &amp; Find Overlapping Work Hours</h1>
         <p className="mt-2 text-sm text-muted">
           Line up several cities, find a time that suits everyone, and share the result with one link.
         </p>
